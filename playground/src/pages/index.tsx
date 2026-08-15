@@ -1,4 +1,4 @@
-import { useContext, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import type { FormInstance } from 'antd'
 import { Modal, Spin } from 'antd'
 import { MjLoginForm, MjRemixForm } from '@/components/mj-form'
@@ -36,6 +36,9 @@ export default function Home() {
   const ctx = useContext(MessageContent)
   const hy = useHydrated()
   const formRef = useRef<FormInstance>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const atBottomRef = useRef(true)
+  const mountedRef = useRef(false)
   const handleSubmit = (mask: string, prompt: string) => {
     if (ins && varyRegionInfo.varyRegionCustomId && mask && prompt) {
       ctx?.setJobLoading(true)
@@ -48,6 +51,27 @@ export default function Home() {
       setOpenVaryRegion(false)
     }
   }
+  const lastId = Object.keys(mapping).at(-1)
+  useEffect(() => {
+    const container = scrollRef.current
+    if (!container)
+      return
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      container.addEventListener('scroll', () => {
+        atBottomRef.current
+          = container.scrollHeight - container.scrollTop - container.clientHeight <= 80
+      })
+      return
+    }
+    const atBottom = atBottomRef.current
+    atBottomRef.current = true
+    const el = container.querySelector<HTMLElement>('.is-last')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    if (!atBottom)
+      atBottomRef.current = false
+  }, [lastId, scrollRef])
+  const lastKey = Object.keys(mapping).at(-1)
   return (
     <Spin
       size="large"
@@ -56,7 +80,10 @@ export default function Home() {
       className="!max-h-none"
       wrapperClassName="h-full"
     >
-      <div className="pb-[10vh] bg-gray-950/80 text-white h-full w-full relative overflow-auto">
+      <div
+        ref={scrollRef}
+        className="pb-[10vh] bg-gray-950/80 text-white h-full w-full relative overflow-auto overscroll-none"
+      >
         {hy && (
           <>
             <Welcome />
@@ -68,7 +95,12 @@ export default function Home() {
                 <>
                   <div className="flex flex-col gap-4">
                     {Object.entries(mapping).map(([k, v]) => (
-                      <MsgItem key={k} item={v} />
+                      <div
+                        key={k}
+                        className={k === lastId ? 'is-last' : ''}
+                      >
+                        <MsgItem item={v} />
+                      </div>
                     ))}
                   </div>
                   <Footer />
